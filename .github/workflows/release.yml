@@ -1,0 +1,80 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-22.04
+            args: ''
+          - platform: macos-latest
+            args: '--target universal-apple-darwin'
+          - platform: windows-latest
+            args: ''
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux system dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: frontend
+
+      - name: Generate all icon sizes from source icon
+        run: npx --yes @tauri-apps/cli icon src-tauri/icons/icon.png
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Accountable v__VERSION__
+          releaseBody: |
+            ## Downloads
+
+            | Platform | Installer |
+            |----------|-----------|
+            | Windows  | `Accountable_VERSION_x64-setup.exe` |
+            | macOS (Intel + Apple Silicon) | `Accountable_VERSION_universal.dmg` |
+            | Linux (any distro) | `accountable_VERSION_amd64.AppImage` |
+            | Linux (Debian/Ubuntu) | `accountable_VERSION_amd64.deb` |
+
+            Your data is stored locally — no accounts, no cloud, fully offline.
+          releaseDraft: true
+          prerelease: false
+          tauriScript: npx --yes @tauri-apps/cli
+          args: ${{ matrix.args }}

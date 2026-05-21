@@ -1,0 +1,11 @@
+{
+  "name": "accountable",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "cd frontend && npm install && cd .. && cd src-tauri/../ && npx --yes @tauri-apps/cli dev",
+    "build": "cd frontend && npm install && cd .. && npx --yes @tauri-apps/cli build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
